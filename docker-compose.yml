@@ -1,0 +1,40 @@
+# docker compose up --build   ->  web app on http://localhost:8080, API on http://localhost:8000
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: krishimitra
+      POSTGRES_PASSWORD: krishimitra
+      POSTGRES_DB: krishimitra
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U krishimitra"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      args:
+        EXTRAS: postgres,voice,leaf
+    env_file: [.env]
+    environment:
+      KM_STORE: postgres
+      KM_DATABASE_URL: postgresql://krishimitra:krishimitra@db:5432/krishimitra
+    ports: ["8000:8000"]
+    volumes:
+      - ./models:/srv/models:ro
+      - whisper-cache:/home/app/.cache
+    depends_on:
+      db: { condition: service_healthy }
+
+  web:
+    build: ./frontend
+    ports: ["8080:8080"]
+    depends_on: [api]
+
+volumes:
+  pgdata:
+  whisper-cache:
